@@ -13,6 +13,10 @@ def get_groq_api_key():
     groq_api_key = os.getenv("GROQ_API_KEY")
     return groq_api_key
 
+def get_deepseek_api_key():
+    load_env()
+    return os.getenv("DEEPSEEK_API_KEY")
+
 def get_neo4j_import_dir():
     """Gets the neo4j import directory from an environment variable
     """

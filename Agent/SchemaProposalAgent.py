@@ -1,4 +1,5 @@
-from AgentCaller import get_groq_api_key
+from AgentCaller import get_deepseek_api_key
+# from AgentCaller import get_groq_api_key
 from tools import get_approved_user_goal, get_approved_files, sample_file
 from AgentCaller import get_neo4j_import_dir, make_agent_caller
 import os 
@@ -21,8 +22,14 @@ logging.basicConfig(level=logging.CRITICAL)
 print("All libraries impoprted")
 
 llm = LiteLlm(
-    model="groq/llama-3.3-70b-versatile"
+    model="deepseek/deepseek-chat",
+    api_key=get_deepseek_api_key()
 )
+
+# llm = LiteLlm(
+#     model="groq/llama-3.3-70b-versatile",
+#     api_key=get_groq_api_key()
+# )
 
 # print(llm.llm_client.completion(
 #     model=llm.model,
@@ -152,7 +159,7 @@ def search_file(relative_file_path: str, query: str) -> dict:
                 if search_query in line.lower():
                     matching_lines.append({
                         "line_number": i,
-                        "content": line.strip
+                        "content": line.strip()
                     })
     except Exception as e:
         return tool_error(f"Error reding file {relative_file_path}: {e}")
@@ -205,7 +212,7 @@ def propose_node_construction(approved_file: str, proposed_label: str, unique_co
     search_results = search_file(approved_file, unique_column)
     if search_results['status'] == 'error':
         return search_results
-    elif search_results['metadata']['lines_found'] == 0:
+    elif search_results[SEARCH_RESULTS]['metadata']['lines_found'] == 0:
         return tool_error(f"unique column: {unique_column} , not in approved file: {approved_file}")
 
     node_construction = {
@@ -216,7 +223,7 @@ def propose_node_construction(approved_file: str, proposed_label: str, unique_co
         "properties": propsed_properties
     }
 
-    construction_plan = tool_context.state.get(PROPOSED_CONSTRUCTION_PLAN,"")
+    construction_plan = tool_context.state.get(PROPOSED_CONSTRUCTION_PLAN, {})
     construction_plan[proposed_label] = node_construction
 
     tool_context.state[PROPOSED_CONSTRUCTION_PLAN] = construction_plan
@@ -251,25 +258,26 @@ def propose_relationship_construction(approved_file:str, proposed_label: str, fr
     search_results = search_file(approved_file, from_node_column)
     if search_results['status'] == 'error':
         return search_results
-    elif search_results['metadata']['lines_found'] == 0:
+    elif search_results[SEARCH_RESULTS]['metadata']['lines_found'] == 0:
         return tool_error(f"from node unique column: {from_node_column} , not in present file: {approved_file}. Check the content of the file and reconsider the relationship.")
 
     #Sanity check
     search_results = search_file(approved_file, to_node_column)
     if search_results['status'] == 'error':
         return search_results
-    elif search_results['metadata']['lines_found'] == 0:
+    elif search_results[SEARCH_RESULTS]['metadata']['lines_found'] == 0:
         return tool_error(f"to node unique column: {to_node_column} , not in present approved file: {approved_file}. Check the content of the file and reconsider the relationship.")
 
-    construction_plan = tool_context.state.get(PROPOSED_CONSTRUCTION_PLAN, "")
+    construction_plan = tool_context.state.get(PROPOSED_CONSTRUCTION_PLAN, {})
     relationship_construction_rule = {
         "construction_type": "relationship",
         "source_file": approved_file,
         "relationship_type": proposed_relationship_type,
-        "from_node_label":from_node_label,
+        "from_node_label": from_node_label,
         "from_node_column": from_node_column,
         "to_node_label": to_node_label,
-        "properties": properties
+        "to_node_column": to_node_column,
+        "properties": proposed_properties
     }
     
     construction_plan[proposed_label] = relationship_construction_rule
@@ -321,7 +329,7 @@ def remove_relationship_construction(relationship_type:str, tool_context:ToolCon
     """
     construction_plan = tool_context.state.get(PROPOSED_CONSTRUCTION_PLAN, {})
     if relationship_type not in construction_plan:
-        return tool_success("relationship construction rule not found. Removal not needed")
+        return tool_success("relationship construction rule not found. Removal not needed",relationship_type)
     
     construction_plan.pop(relationship_type)
 
