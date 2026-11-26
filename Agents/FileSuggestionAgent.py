@@ -17,6 +17,7 @@ from dotenv import load_dotenv, find_dotenv
 from AgentCaller import make_agent_caller, get_neo4j_import_dir, get_gemini_api_key, get_groq_api_key
 from neo4j_for_adk import graphdb , tool_success, tool_error
 from google.adk.tools.tool_context import ToolContext
+from AgentCaller import get_deepseek_api_key
 
 import warnings
 warnings.filterwarnings("ignore")
@@ -26,16 +27,17 @@ logging.basicConfig(level = logging.CRITICAL)
 
 # initialize Gemini model via LiteLlm
 llm = LiteLlm(
-    model="groq/llama-3.1-8b-instant"
+    model="deepseek/deepseek-chat",
+    api_key=get_deepseek_api_key()
 )
 
 #Test call
-print(llm.llm_client.completion(
-    model=llm.model,
-    messages=[{"role":"user", "content":"Hello, are you ready?"}],
-    tools=[],
-    api_key=get_groq_api_key()
-))
+# print(llm.llm_client.completion(
+#     model=llm.model,
+#     messages=[{"role":"user", "content":"Hello, are you ready?"}],
+#     tools=[],
+#     api_key=get_groq_api_key()
+# ))
  
 print("\n MODEL READY TO USE\n")
 
@@ -112,7 +114,7 @@ def sample_file(file_path:str, tool_context: ToolContext) -> dict:
     """
 
     if Path(file_path).is_absolute():
-        return tool_error("File path must be relative to the import directory. Make sure the file is from the list opf available files")
+        return tool_error("File path must be relative to the import directory. Make sure the file is from the list of available files")
     
     import_dir = Path(get_neo4j_import_dir())
 
@@ -144,7 +146,7 @@ def set_suggested_files(files_list:List[str] , tool_context:ToolContext )-> Dict
         If error comes, itincludes as 'error message' key,
         which will have instructions on how to oprocess when an error is encountered
     """
-
+      
     tool_context.state[SUGGESTED_FILES] = files_list
 
     return tool_success(SUGGESTED_FILES, tool_context.state[SUGGESTED_FILES])

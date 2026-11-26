@@ -9,7 +9,7 @@ from google.adk.models.lite_llm import LiteLlm
 from google.genai import types
 from typing import Optional, Dict, Any
 from dotenv import load_dotenv, find_dotenv
-from AgentCaller import make_agent_caller
+from AgentCaller import make_agent_caller, get_deepseek_api_key
 from neo4j_for_adk import graphdb , tool_success, tool_error
 from google.adk.tools.tool_context import ToolContext
 
@@ -19,21 +19,25 @@ warnings.filterwarnings("ignore")
 import logging 
 logging.basicConfig(level = logging.CRITICAL)
 
-# initialize Ollama (local) model
+# DeepSeek (hosted) model, same as the other agents, so this works on Streamlit Cloud too.
 llm = LiteLlm(
-    model="ollama/qwen3:4b",
-    api_base="http://localhost:11434",
-    extra_body={"think": False}  # disable Qwen3 thinking mode
+    model="deepseek/deepseek-chat",
+    api_key=get_deepseek_api_key()
 )
 
-#Test call
-print(llm.llm_client.completion(
-    model=llm.model,
-    messages=[{"role":"user", "content":"Hello, are you ready?"}],
-    tools=[],
-    api_base="http://localhost:11434",
-    extra_body={"think": False}  # disable Qwen3 thinking mode
-))
+# Previous local Ollama model, kept for reference:
+# llm = LiteLlm(
+#     model="ollama/qwen3:4b",
+#     api_base="http://localhost:11434",
+#     extra_body={"think": False}  # disable Qwen3 thinking mode
+# )
+
+# Test call disabled: it ran on every import and crashed when the model was unreachable.
+# print(llm.llm_client.completion(
+#     model=llm.model,
+#     messages=[{"role":"user", "content":"Hello, are you ready?"}],
+#     tools=[],
+# ))
 
 print("\n MODEL READY TO USE\n")
 

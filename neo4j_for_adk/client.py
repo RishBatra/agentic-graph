@@ -106,17 +106,12 @@ class Neo4jForADK:
             session.close()
 
     def get_import_directory(self):
-        #results = self.send_query("""
-        #    Call dbms.listConfig() YIELD name, value
-        #    WHERE name CONTAINS 'server.directories.import'
-        #    RETURN value as import_dir
-        #    """)
-        
-        #if results["status"] == "success":
-        #    return tool_success("neo4j_import_dir",results["query_result"][0]["import_dir"])
-        #else:
-        #    return tool_error(results["error_message"])
-        return tool_success("neo4j_import_dir", "../../neo4j/import")
+        # Use NEO4J_IMPORT_DIR when it points at a real folder, otherwise fall back to Agents/data
+        env_dir = (os.getenv("NEO4J_IMPORT_DIR") or "").strip()
+        if env_dir and os.path.isdir(env_dir):
+            return tool_success("neo4j_import_dir", env_dir)
+        default_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Agents", "data")
+        return tool_success("neo4j_import_dir", default_dir)
 
 
 graphdb = Neo4jForADK()

@@ -230,7 +230,7 @@ def propose_node_construction(approved_file: str, proposed_label: str, unique_co
 
     return tool_success(PROPOSED_CONSTRUCTION_PLAN, node_construction)
 
-def propose_relationship_construction(approved_file:str, proposed_label: str, from_node_label: str, from_node_column: str, 
+def propose_relationship_construction(approved_file:str, from_node_label: str, from_node_column: str, 
     to_node_label:str, to_node_column: str, proposed_relationship_type:str, proposed_properties: list[str],tool_context: ToolContext) -> dict:
     """
     Propose a relationship construction for an approved file that supports the user goal.
@@ -280,7 +280,7 @@ def propose_relationship_construction(approved_file:str, proposed_label: str, fr
         "properties": proposed_properties
     }
     
-    construction_plan[proposed_label] = relationship_construction_rule
+    construction_plan[proposed_relationship_type] = relationship_construction_rule
 
     tool_context.state[PROPOSED_CONSTRUCTION_PLAN] = construction_plan
 

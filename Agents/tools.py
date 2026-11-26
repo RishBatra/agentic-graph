@@ -1,5 +1,6 @@
 from pathlib import Path
 from itertools import islice
+from typing import Any, Dict
 
 from google.adk.tools import ToolContext
 
@@ -60,3 +61,26 @@ def sample_file(file_path: str, tool_context: ToolContext) -> dict:
     except Exception as e:
         return tool_error(f"Error reading or processing file {file_path}: {e}")
 
+def create_uniqueness_constraint(
+    label: str,
+    unique_property_key: str,
+) -> Dict[str, Any]:
+    """Creates a uniqueness constraint for a node label and property key.
+    A uniqueness constraint ensures that no two nodes with the same label and property key have the same value.
+    This improves the performance and integrity of data import and later queries.
+
+    Args:
+        label: The label of the node to create a constraint for.
+        unique_property_key: The property key that should have a unique value.
+
+    Returns:
+        A dictionary with a status key ('success' or 'error').
+        On error, includes an 'error_message' key.
+    """    
+    # Use string formatting since Neo4j doesn't support parameterization of labels and property keys when creating a constraint
+    constraint_name = f"{label}_{unique_property_key}_constraint"
+    query = f"""CREATE CONSTRAINT `{constraint_name}` IF NOT EXISTS
+    FOR (n:`{label}`)
+    REQUIRE n.`{unique_property_key}` IS UNIQUE"""
+    results = graphdb.send_query(query)
+    return results

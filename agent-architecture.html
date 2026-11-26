@@ -1,0 +1,367 @@
+<title>Agentic Graph Flow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@500;600;700&display=swap">
+
+<style>
+:root{
+  --ground:#eef1f4; --surface:#ffffff; --surface-2:#f6f8fa;
+  --line:#cfd8df; --ink:#10181f; --ink-2:#3c4b57; --muted:#6b7a85;
+  --accent:#0d6b76; --accent-soft:#ddeef0; --accent-line:#8dc3c9;
+  --state:#55429c; --state-soft:#e9e5f8; --state-line:#b5a7e2;
+  --critic:#982f47; --critic-soft:#f8e4e9; --critic-line:#dda3b1;
+  --gate:#8e5510; --gate-soft:#f6ebd8; --gate-line:#dbba82;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#0d1317; --surface:#141c22; --surface-2:#1a232a;
+  --line:#2c3941; --ink:#e7eef3; --ink-2:#b4c3cd; --muted:#8797a3;
+  --accent:#5fc8d3; --accent-soft:#103138; --accent-line:#2d6b74;
+  --state:#b3a0ee; --state-soft:#211b46; --state-line:#4b3f88;
+  --critic:#f18aa0; --critic-soft:#381a22; --critic-line:#70363f;
+  --gate:#e2a850; --gate-soft:#352911; --gate-line:#6b5322;
+}}
+:root[data-theme="dark"]{
+  --ground:#0d1317; --surface:#141c22; --surface-2:#1a232a;
+  --line:#2c3941; --ink:#e7eef3; --ink-2:#b4c3cd; --muted:#8797a3;
+  --accent:#5fc8d3; --accent-soft:#103138; --accent-line:#2d6b74;
+  --state:#b3a0ee; --state-soft:#211b46; --state-line:#4b3f88;
+  --critic:#f18aa0; --critic-soft:#381a22; --critic-line:#70363f;
+  --gate:#e2a850; --gate-soft:#352911; --gate-line:#6b5322;
+}
+*{box-sizing:border-box}
+body{background:var(--ground); color:var(--ink); margin:0;
+  font-family:"IBM Plex Sans",system-ui,sans-serif;}
+.wrap{max-width:1320px; margin:0 auto; padding:28px 20px 60px}
+h1{font-size:20px; font-weight:600; letter-spacing:-.01em; margin:0}
+.sub{font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted); margin-top:6px}
+.board{margin-top:22px; background:var(--surface); border:1px solid var(--line);
+  border-radius:8px; padding:18px; overflow-x:auto}
+svg{display:block; width:100%; min-width:1100px; height:auto}
+
+.box{fill:var(--surface-2); stroke:var(--line); stroke-width:1}
+.box-acc{fill:var(--accent-soft); stroke:var(--accent-line); stroke-width:1}
+.box-state{fill:var(--state-soft); stroke:var(--state-line); stroke-width:1}
+.box-critic{fill:var(--critic-soft); stroke:var(--critic-line); stroke-width:1}
+.box-gate{fill:var(--gate-soft); stroke:var(--gate-line); stroke-width:1}
+.hollow{fill:none; stroke:var(--accent-line); stroke-width:1.4}
+
+.h{font-family:"IBM Plex Sans"; font-size:13px; font-weight:600; fill:var(--ink)}
+.n{font-family:"IBM Plex Mono"; font-size:12.5px; font-weight:600; fill:var(--ink)}
+.n-sm{font-family:"IBM Plex Mono"; font-size:11px; font-weight:600; fill:var(--ink)}
+.t{font-family:"IBM Plex Mono"; font-size:11.5px; fill:var(--ink-2)}
+.t-b{font-family:"IBM Plex Mono"; font-size:11.5px; font-weight:600; fill:var(--ink)}
+.s{font-family:"IBM Plex Mono"; font-size:10.5px; fill:var(--muted)}
+.cap{font-family:"IBM Plex Mono"; font-size:9.5px; letter-spacing:.12em; fill:var(--muted)}
+.acc{fill:var(--accent)} .st{fill:var(--state)} .cr{fill:var(--critic)} .ga{fill:var(--gate)}
+
+.flow{stroke:var(--ink-2); stroke-width:2; fill:none}
+.wr{stroke:var(--state); stroke-width:1.5; fill:none}
+.rd{stroke:var(--state); stroke-width:1.5; fill:none; stroke-dasharray:5 4}
+.crl{stroke:var(--critic); stroke-width:1.8; fill:none; stroke-dasharray:5 4}
+.loopbox{fill:none; stroke:var(--accent-line); stroke-width:1.4; stroke-dasharray:7 5}
+
+.mw{fill:var(--state)}
+.mr{fill:none; stroke:var(--state); stroke-width:1.5}
+.mf{fill:none; stroke:var(--muted); stroke-width:1.3}
+
+.legend{display:flex; flex-wrap:wrap; gap:24px; margin-top:16px;
+  font-family:"IBM Plex Mono",monospace; font-size:11.5px; color:var(--muted)}
+.legend span{display:inline-flex; align-items:center; gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.dot.w{background:var(--state)}
+.dot.r{border:1.5px solid var(--state)}
+.dot.f{border:1.3px solid var(--muted); border-radius:1px; transform:rotate(45deg)}
+.bar{width:22px;height:0;border-top:2px solid var(--ink-2);flex:none}
+.bar.d{border-top:2px dashed var(--state)}
+.bar.c{border-top:2px dashed var(--critic)}
+</style>
+
+<div class="wrap">
+  <h1>Agentic Graph — end-to-end flow</h1>
+  <div class="sub">7 agents · 24 tools · 13 state keys · one shared session.state</div>
+
+  <div class="board">
+  <svg viewBox="0 0 1240 1730" role="img" aria-label="End-to-end flowchart of seven agents, the tools each calls, and the session state keys each writes and reads.">
+    <defs>
+      <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,1 L9,5 L0,9 z" fill="var(--ink-2)"/></marker>
+      <marker id="as" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,1 L9,5 L0,9 z" fill="var(--state)"/></marker>
+      <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,1 L9,5 L0,9 z" fill="var(--critic)"/></marker>
+    </defs>
+
+    <!-- column headers -->
+    <text class="cap" x="30"  y="26">AGENT</text>
+    <text class="cap" x="350" y="26">TOOLS IT CALLS</text>
+    <text class="cap" x="780" y="26">WHAT LANDS IN session.state</text>
+    <line x1="30" y1="36" x2="1200" y2="36" stroke="var(--line)"/>
+
+    <!-- ══════════ STAGE 1 ══════════ -->
+    <rect class="box" x="30" y="60" width="280" height="112" rx="6"/>
+    <text class="cap acc" x="48" y="82">STAGE 1</text>
+    <text class="n" x="48" y="104">user_intent_agent_v1</text>
+    <text class="s" x="48" y="122">qwen3:4b · local ollama</text>
+    <text class="cap" x="48" y="146">READS</text>
+    <text class="s" x="48" y="162">— nothing, it starts the chain</text>
+
+    <rect class="box" x="350" y="60" width="380" height="112" rx="6"/>
+    <circle class="mw" cx="370" cy="86" r="3.5"/>
+    <text class="t" x="386" y="90">set_perceived_user_goal(kind, description)</text>
+    <circle class="mw" cx="370" cy="112" r="3.5"/>
+    <text class="t" x="386" y="116">approve_perceived_user_goal()</text>
+    <text class="s" x="386" y="146">↑ human confirms before this fires</text>
+
+    <rect class="box-state" x="780" y="60" width="420" height="112" rx="6"/>
+    <rect class="mw" x="796" y="82" width="8" height="8"/>
+    <text class="t" x="812" y="90">perceived_user_goal</text>
+    <rect class="mw" x="796" y="112" width="8" height="8"/>
+    <text class="t-b" x="812" y="120">approved_user_goal</text>
+    <text class="s" x="812" y="140">{ kind_of_graph: "supply chain analysis", … }</text>
+
+    <line class="flow" x1="310" y1="116" x2="344" y2="116" marker-end="url(#a)"/>
+    <line class="wr"   x1="730" y1="116" x2="774" y2="116" marker-end="url(#as)"/>
+
+    <!-- ══════════ STAGE 2 ══════════ -->
+    <line class="flow" x1="170" y1="172" x2="170" y2="216" marker-end="url(#a)"/>
+
+    <rect class="box" x="30" y="220" width="280" height="200" rx="6"/>
+    <text class="cap acc" x="48" y="242">STAGE 2</text>
+    <text class="n" x="48" y="264">file_suggestion_agent_v1</text>
+    <text class="s" x="48" y="282">deepseek-chat</text>
+    <text class="cap" x="48" y="312">READS</text>
+    <circle class="mr" cx="52" cy="331" r="3.5"/>
+    <text class="s" x="66" y="335">approved_user_goal</text>
+    <text class="s" x="48" y="366">filters to CSV / JSON only —</text>
+    <text class="s" x="48" y="382">the .md reviews drop out here</text>
+    <text class="s" x="48" y="398">and resurface at stage 4</text>
+
+    <rect class="box" x="350" y="220" width="380" height="200" rx="6"/>
+    <circle class="mr" cx="370" cy="248" r="3.5"/><text class="t" x="386" y="252">get_approved_user_goal()</text>
+    <circle class="mw" cx="370" cy="274" r="3.5"/><text class="t" x="386" y="278">list_available_files()</text>
+    <path class="mf" d="M370,296 l4,4 l-4,4 l-4,-4 z"/>
+    <text class="t" x="386" y="304">sample_file(path)  → first 100 lines</text>
+    <circle class="mw" cx="370" cy="326" r="3.5"/><text class="t" x="386" y="330">set_suggested_files(list)</text>
+    <circle class="mr" cx="370" cy="352" r="3.5"/><text class="t" x="386" y="356">get_suggested_files()</text>
+    <circle class="mw" cx="370" cy="378" r="3.5"/><text class="t" x="386" y="382">approve_suggested_files()</text>
+    <text class="s" x="386" y="404">↑ human confirms before this fires</text>
+
+    <rect class="box-state" x="780" y="220" width="420" height="200" rx="6"/>
+    <rect class="mw" x="796" y="244" width="8" height="8"/>
+    <text class="t" x="812" y="252">all_available_files</text>
+    <text class="s" x="812" y="270">everything under NEO4J_IMPORT_DIR</text>
+    <rect class="mw" x="796" y="294" width="8" height="8"/>
+    <text class="t" x="812" y="302">suggested_files</text>
+    <rect class="mw" x="796" y="336" width="8" height="8"/>
+    <text class="t-b" x="812" y="344">approved_files</text>
+    <text class="s" x="812" y="364">[ parts.csv, assemblies.csv, products.csv,</text>
+    <text class="s" x="812" y="380">&#160;&#160;suppliers.csv, part_supplier_mapping.csv ]</text>
+
+    <line class="flow" x1="310" y1="320" x2="344" y2="320" marker-end="url(#a)"/>
+    <line class="wr"   x1="730" y1="320" x2="774" y2="320" marker-end="url(#as)"/>
+
+    <!-- ══════════ STAGE 3 — LOOP ══════════ -->
+    <line class="flow" x1="170" y1="420" x2="170" y2="506" marker-end="url(#a)"/>
+    <rect class="loopbox" x="14" y="460" width="1212" height="618" rx="10"/>
+    <text class="cap acc" x="30" y="482">LOOP · schema_refinement_loop · max_iterations = 2</text>
+
+    <!-- 3a proposer -->
+    <rect class="box-acc" x="30" y="510" width="280" height="252" rx="6"/>
+    <text class="cap acc" x="48" y="532">STAGE 3a · PROPOSER</text>
+    <text class="n" x="48" y="554">schema_proposal_agent_v1</text>
+    <text class="s" x="48" y="572">deepseek-chat</text>
+    <text class="cap" x="48" y="602">READS</text>
+    <circle class="mr" cx="52" cy="621" r="3.5"/><text class="s" x="66" y="625">approved_user_goal</text>
+    <circle class="mr" cx="52" cy="643" r="3.5"/><text class="s" x="66" y="647">approved_files</text>
+    <circle class="mr" cx="52" cy="665" r="3.5"/><text class="s cr" x="66" y="669">feedback  ← from the critic</text>
+    <text class="s" x="48" y="700">the critique is injected into its</text>
+    <text class="s" x="48" y="716">prompt as {feedback} on pass 2</text>
+    <text class="s" x="48" y="744">1 file → node, relationship, or both</text>
+
+    <rect class="box" x="350" y="510" width="380" height="252" rx="6"/>
+    <circle class="mr" cx="370" cy="538" r="3.5"/><text class="t" x="386" y="542">get_approved_user_goal()</text>
+    <circle class="mr" cx="370" cy="562" r="3.5"/><text class="t" x="386" y="566">get_approved_files()</text>
+    <path class="mf" d="M370,586 l4,4 l-4,4 l-4,-4 z"/><text class="t" x="386" y="590">sample_file(path)</text>
+    <path class="mf" d="M370,610 l4,4 l-4,4 l-4,-4 z"/><text class="t" x="386" y="614">search_file(path, query)  → proves ids</text>
+    <circle class="mw" cx="370" cy="634" r="3.5"/><text class="t" x="386" y="638">propose_node_construction(…)</text>
+    <circle class="mw" cx="370" cy="658" r="3.5"/><text class="t" x="386" y="662">propose_relationship_construction(…)</text>
+    <circle class="mw" cx="370" cy="682" r="3.5"/><text class="t" x="386" y="686">remove_node_construction(label)</text>
+    <circle class="mw" cx="370" cy="706" r="3.5"/><text class="t" x="386" y="710">remove_relationship_construction(type)</text>
+    <circle class="mr" cx="370" cy="730" r="3.5"/><text class="t" x="386" y="734">get_proposed_construction_plan()</text>
+
+    <rect class="box-state" x="780" y="510" width="420" height="252" rx="6"/>
+    <rect class="mw" x="796" y="536" width="8" height="8"/>
+    <text class="t-b" x="812" y="544">proposed_construction_plan</text>
+    <text class="s" x="812" y="572">"Part"&#160;&#160;&#160;&#160;&#160;&#160; node · parts.csv · key part_id</text>
+    <text class="s" x="812" y="592">"Assembly"&#160;&#160; node · assemblies.csv · assembly_id</text>
+    <text class="s" x="812" y="612">"Product"&#160;&#160;&#160;node · products.csv · product_id</text>
+    <text class="s" x="812" y="632">"Supplier"&#160;&#160;node · suppliers.csv · supplier_id</text>
+    <text class="s" x="812" y="656">"PART_OF"&#160;&#160;&#160;rel&#160;&#160;· Part → Assembly</text>
+    <text class="s" x="812" y="676">"MADE_OF"&#160;&#160;&#160;rel&#160;&#160;· Assembly → Product</text>
+    <text class="s" x="812" y="696">"SUPPLIED_BY" rel&#160;&#160;· Part → Supplier</text>
+    <text class="s acc" x="812" y="732">(Supplier)–(Part)–(Assembly)–(Product)</text>
+
+    <line class="flow" x1="310" y1="636" x2="344" y2="636" marker-end="url(#a)"/>
+    <line class="wr"   x1="730" y1="636" x2="774" y2="636" marker-end="url(#as)"/>
+
+    <!-- 3b critic -->
+    <line class="flow" x1="170" y1="762" x2="170" y2="786" marker-end="url(#a)"/>
+
+    <rect class="box-critic" x="30" y="790" width="280" height="172" rx="6"/>
+    <text class="cap cr" x="48" y="812">STAGE 3b · CRITIC</text>
+    <text class="n" x="48" y="834">schema_critic_agent_v1</text>
+    <text class="s" x="48" y="852">deepseek-chat · read-only</text>
+    <text class="cap" x="48" y="880">READS</text>
+    <circle class="mr" cx="52" cy="899" r="3.5"/><text class="s" x="66" y="903">proposed_construction_plan</text>
+    <text class="s" x="48" y="930">no propose/remove tools —</text>
+    <text class="s" x="48" y="946">it can only complain</text>
+
+    <rect class="box" x="350" y="790" width="380" height="172" rx="6"/>
+    <circle class="mr" cx="370" cy="818" r="3.5"/><text class="t" x="386" y="822">get_approved_user_goal()</text>
+    <circle class="mr" cx="370" cy="842" r="3.5"/><text class="t" x="386" y="846">get_approved_files()</text>
+    <circle class="mr" cx="370" cy="866" r="3.5"/><text class="t" x="386" y="870">get_proposed_construction_plan()</text>
+    <path class="mf" d="M370,890 l4,4 l-4,4 l-4,-4 z"/><text class="t" x="386" y="894">search_file(path, query)  → re-checks ids</text>
+    <path class="mf" d="M370,914 l4,4 l-4,4 l-4,-4 z"/><text class="t" x="386" y="918">sample_file(path)</text>
+    <text class="s" x="386" y="944">checks: unique ids · isolated nodes · redundant rels</text>
+
+    <rect class="box-state" x="780" y="790" width="420" height="172" rx="6"/>
+    <rect class="mw" x="796" y="816" width="8" height="8"/>
+    <text class="t-b" x="812" y="824">feedback</text>
+    <text class="s" x="812" y="844">written by output_key="feedback", not by a tool</text>
+    <text class="s acc" x="812" y="878">"valid"</text>
+    <text class="s cr" x="812" y="904">"retry</text>
+    <text class="s cr" x="812" y="922">&#160;&#160;- part_id repeats in parts.csv → not a node</text>
+    <text class="s cr" x="812" y="940">&#160;&#160;- Supplier is isolated, add SUPPLIED_BY"</text>
+
+    <line class="flow" x1="310" y1="876" x2="344" y2="876" marker-end="url(#a)"/>
+    <line class="wr"   x1="730" y1="876" x2="774" y2="876" marker-end="url(#as)"/>
+
+    <!-- 3c stop checker -->
+    <line class="flow" x1="170" y1="962" x2="170" y2="986" marker-end="url(#a)"/>
+
+    <rect class="box" x="30" y="990" width="280" height="66" rx="6"/>
+    <text class="cap" x="48" y="1010">STAGE 3c · CONTROLLER</text>
+    <text class="n-sm" x="48" y="1030">CheckStatusAndEscalate</text>
+    <text class="s" x="48" y="1046">BaseAgent · no model, no tools</text>
+
+    <rect class="box" x="350" y="990" width="380" height="66" rx="6"/>
+    <circle class="mr" cx="370" cy="1014" r="3.5"/>
+    <text class="t" x="386" y="1018">reads state directly — no tool call</text>
+    <text class="s" x="386" y="1042">escalate = (feedback == "valid")</text>
+
+    <rect class="box" x="780" y="990" width="420" height="66" rx="6"/>
+    <text class="s" x="812" y="1018">writes nothing — emits an Event</text>
+    <text class="s ga" x="812" y="1040">escalate = True → loop exits early</text>
+
+    <line class="flow" x1="310" y1="1023" x2="344" y2="1023" marker-end="url(#a)"/>
+
+    <!-- feedback loop-back: critic's feedback → proposer next pass -->
+    <path class="crl" d="M 1200 820 L 1216 820 L 1216 496 L 250 496 L 250 506" marker-end="url(#ac)"/>
+    <text class="s cr" x="560" y="490">feedback → proposer re-runs with the critique in its prompt</text>
+
+    <!-- ══════════ STAGE 4 ══════════ -->
+    <line class="flow" x1="170" y1="1056" x2="170" y2="1116" marker-end="url(#a)"/>
+    <text class="s ga" x="182" y="1092">loop exits</text>
+
+    <rect class="box" x="30" y="1120" width="280" height="212" rx="6"/>
+    <text class="cap acc" x="48" y="1142">STAGE 4</text>
+    <text class="n" x="48" y="1164">ner_schema_agent_v1</text>
+    <text class="s" x="48" y="1182">deepseek-chat</text>
+    <text class="cap" x="48" y="1210">READS</text>
+    <circle class="mr" cx="52" cy="1229" r="3.5"/><text class="s" x="66" y="1233">approved_user_goal</text>
+    <circle class="mr" cx="52" cy="1251" r="3.5"/><text class="s" x="66" y="1255">approved_files  (the .md reviews)</text>
+    <circle class="mr" cx="52" cy="1273" r="3.5"/><text class="s" x="66" y="1277">approved_construction_plan</text>
+    <text class="s" x="48" y="1306">types, never instances —</text>
+    <text class="s" x="48" y="1322">"Reviewer", not "@designer_dave"</text>
+
+    <rect class="box" x="350" y="1120" width="380" height="212" rx="6"/>
+    <circle class="mr" cx="370" cy="1150" r="3.5"/><text class="t" x="386" y="1154">get_approved_user_goal()</text>
+    <circle class="mr" cx="370" cy="1176" r="3.5"/><text class="t" x="386" y="1180">get_approved_files()</text>
+    <circle class="mr" cx="370" cy="1202" r="3.5"/><text class="t" x="386" y="1206">get_well_known_types()  → existing labels</text>
+    <path class="mf" d="M370,1228 l4,4 l-4,4 l-4,-4 z"/><text class="t" x="386" y="1232">sample_file(path)</text>
+    <circle class="mw" cx="370" cy="1254" r="3.5"/><text class="t" x="386" y="1258">set_proposed_etities(list)</text>
+    <circle class="mr" cx="370" cy="1280" r="3.5"/><text class="t" x="386" y="1284">get_proposed_entities()</text>
+    <circle class="mw" cx="370" cy="1306" r="3.5"/><text class="t" x="386" y="1310">approve_proposed_entities()</text>
+
+    <rect class="box-state" x="780" y="1120" width="420" height="212" rx="6"/>
+    <rect class="mw" x="796" y="1146" width="8" height="8"/>
+    <text class="t" x="812" y="1154">proposed_entities</text>
+    <text class="s" x="812" y="1176">well-known → Product · Assembly · Part · Supplier</text>
+    <text class="s" x="812" y="1196">discovered&#160;&#160;→ Reviewer · QualityIssue · Material</text>
+    <rect class="mw" x="796" y="1226" width="8" height="8"/>
+    <text class="t-b" x="812" y="1234">approved_entities</text>
+    <text class="s" x="812" y="1256">[ Product, Part, Reviewer, QualityIssue ]</text>
+    <text class="s ga" x="812" y="1290">rejected as properties, not entities:</text>
+    <text class="s" x="812" y="1308">Rating · Price · AssemblyTime  (quantities)</text>
+
+    <line class="flow" x1="310" y1="1226" x2="344" y2="1226" marker-end="url(#a)"/>
+    <line class="wr"   x1="730" y1="1226" x2="774" y2="1226" marker-end="url(#as)"/>
+
+    <!-- ══════════ STAGE 5 ══════════ -->
+    <line class="flow" x1="170" y1="1332" x2="170" y2="1386" marker-end="url(#a)"/>
+
+    <rect class="box" x="30" y="1390" width="280" height="212" rx="6"/>
+    <text class="cap acc" x="48" y="1412">STAGE 5</text>
+    <text class="n-sm" x="48" y="1434">fact_type_extraction_agent_v1</text>
+    <text class="s" x="48" y="1452">deepseek-chat</text>
+    <text class="cap" x="48" y="1480">READS</text>
+    <circle class="mr" cx="52" cy="1499" r="3.5"/><text class="s" x="66" y="1503">approved_user_goal</text>
+    <circle class="mr" cx="52" cy="1521" r="3.5"/><text class="s" x="66" y="1525">approved_files</text>
+    <circle class="mr" cx="52" cy="1543" r="3.5"/><text class="s ga" x="66" y="1547">approved_entities  ← hard guard</text>
+    <text class="s" x="48" y="1576">(subject, predicate, object)</text>
+
+    <rect class="box" x="350" y="1390" width="380" height="212" rx="6"/>
+    <circle class="mr" cx="370" cy="1420" r="3.5"/><text class="t" x="386" y="1424">get_approved_user_goal()</text>
+    <circle class="mr" cx="370" cy="1446" r="3.5"/><text class="t" x="386" y="1450">get_approved_files()</text>
+    <circle class="mr" cx="370" cy="1472" r="3.5"/><text class="t" x="386" y="1476">get_approved_entities()</text>
+    <path class="mf" d="M370,1498 l4,4 l-4,4 l-4,-4 z"/><text class="t" x="386" y="1502">sample_file(path)</text>
+    <circle class="mw" cx="370" cy="1524" r="3.5"/>
+    <text class="t-b" x="386" y="1528">add_proposed_fact(subj, pred, obj)</text>
+    <text class="s ga" x="386" y="1546">rejects any label not in approved_entities</text>
+    <circle class="mr" cx="370" cy="1570" r="3.5"/><text class="t" x="386" y="1574">get_proposed_facts()</text>
+    <text class="t" x="386" y="1594">approve_proposed_facts()</text>
+    <circle class="mw" cx="370" cy="1590" r="3.5"/>
+
+    <rect class="box-state" x="780" y="1390" width="420" height="212" rx="6"/>
+    <rect class="mw" x="796" y="1416" width="8" height="8"/>
+    <text class="t-b" x="812" y="1424">proposed_fact_types</text>
+    <text class="s" x="812" y="1448">(Reviewer)&#160;&#160;&#160;&#160;–[REPORTS]→&#160;&#160;&#160;(QualityIssue)</text>
+    <text class="s" x="812" y="1468">(QualityIssue)–[TRACED_TO]→ (Part)</text>
+    <text class="s" x="812" y="1488">(Reviewer)&#160;&#160;&#160;&#160;–[PURCHASED]→ (Product)</text>
+    <rect class="mw" x="796" y="1518" width="8" height="8"/>
+    <text class="t-b" x="812" y="1526">approved_fact_types</text>
+    <text class="s acc" x="812" y="1556">text facts join the CSV graph at Part:</text>
+    <text class="s acc" x="812" y="1576">Reviewer→QualityIssue→Part→Supplier</text>
+
+    <line class="flow" x1="310" y1="1496" x2="344" y2="1496" marker-end="url(#a)"/>
+    <line class="wr"   x1="730" y1="1496" x2="774" y2="1496" marker-end="url(#as)"/>
+
+    <!-- contract arrow: approved_entities → add_proposed_fact -->
+    <path class="rd" d="M 1200 1230 L 1218 1230 L 1218 1524 L 736 1524" marker-end="url(#as)"/>
+    <text class="s st" x="1000" y="1360">approved_entities constrains what</text>
+    <text class="s st" x="1000" y="1378">stage 5 is allowed to write</text>
+
+    <!-- plan → ner read -->
+    <path class="rd" d="M 1200 540 L 1230 540 L 1230 1202 L 736 1202" marker-end="url(#as)"/>
+    <text class="s st" x="1000" y="1150">plan labels reused as</text>
+    <text class="s st" x="1000" y="1168">well-known entity types</text>
+
+    <!-- goal + files carried forward -->
+    <path class="rd" d="M 1200 120 L 1236 120 L 1236 1560 L 1236 1620 L 320 1620 L 320 1608" marker-end="url(#as)"/>
+    <text class="s st" x="340" y="1640">approved_user_goal + approved_files are read by every agent downstream</text>
+
+    <!-- legend row inside svg -->
+    <line x1="30" y1="1672" x2="1200" y2="1672" stroke="var(--line)"/>
+    <text class="cap" x="30" y="1698">EVERY TOOL RETURNS { status: success | error, key: value } — an error message is a retry instruction aimed at the model</text>
+  </svg>
+  </div>
+
+  <div class="legend">
+    <span><i class="dot w"></i> tool writes a state key</span>
+    <span><i class="dot r"></i> tool reads a state key</span>
+    <span><i class="dot f"></i> reads files only, no state</span>
+    <span><i class="bar"></i> agent → tool → state</span>
+    <span><i class="bar d"></i> state read back by a later agent</span>
+    <span><i class="bar c"></i> critic feedback loop</span>
+  </div>
+</div>

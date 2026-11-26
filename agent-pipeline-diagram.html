@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agentic Graph — All Agents</title>
+  <style>
+    :root {
+      --bg: #f4f6fb; --surface: #fff; --surface2: #eef1f8; --border: #d8deea;
+      --text: #1a2233; --muted: #5c677d;
+      --blue: #3b6cf4; --purple: #7c3aed; --green: #0d9f6e;
+      --amber: #d97706; --rose: #e11d48; --cyan: #0891b2; --slate: #64748b;
+      --shadow: 0 8px 32px rgba(26,34,51,.08);
+    }
+    [data-theme="dark"] {
+      --bg: #0c0f16; --surface: #151a26; --surface2: #1c2333; --border: #2a3347;
+      --text: #e8edf7; --muted: #8b95a8; --shadow: 0 8px 32px rgba(0,0,0,.45);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); transition: .3s; }
+
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1rem 1.5rem; border-bottom: 1px solid var(--border);
+      background: var(--surface); position: sticky; top: 0; z-index: 10;
+    }
+    header h1 { font-size: 1.1rem; font-weight: 650; }
+    header span { color: var(--muted); font-size: .82rem; margin-left: .4rem; }
+    .theme-btn {
+      border: 1px solid var(--border); background: var(--surface2); color: var(--text);
+      border-radius: 999px; padding: .4rem .9rem; cursor: pointer; font-size: .8rem;
+    }
+
+    main { max-width: 1280px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+    section { margin-bottom: 2rem; }
+    .lbl {
+      font-size: .68rem; text-transform: uppercase; letter-spacing: .12em;
+      color: var(--muted); margin-bottom: .65rem;
+    }
+
+    /* ── Agent roster ── */
+    .roster {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+      gap: .55rem;
+    }
+    .agent-chip {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: .65rem .7rem; font-size: .72rem;
+      border-top: 3px solid var(--blue);
+    }
+    .agent-chip.purple { border-top-color: var(--purple); }
+    .agent-chip.green { border-top-color: var(--green); }
+    .agent-chip.amber { border-top-color: var(--amber); }
+    .agent-chip.rose { border-top-color: var(--rose); }
+    .agent-chip.slate { border-top-color: var(--slate); opacity: .85; }
+    .agent-chip strong { display: block; font-size: .74rem; margin-bottom: .15rem; }
+    .agent-chip em { font-style: normal; color: var(--muted); font-size: .64rem; font-family: monospace; }
+    .agent-chip small { display: block; color: var(--muted); font-size: .62rem; margin-top: .2rem; }
+
+    /* ── Pipeline steps ── */
+    .steps {
+      display: flex; gap: .45rem; overflow-x: auto; padding-bottom: .35rem;
+      scrollbar-width: thin;
+    }
+    .step {
+      flex: 0 0 auto; width: 148px; background: var(--surface);
+      border: 2px solid var(--border); border-radius: 14px;
+      padding: .85rem .75rem; cursor: pointer; transition: .2s;
+    }
+    .step:hover, .step.on { border-color: var(--blue); background: var(--surface2); transform: translateY(-2px); }
+    .step.demo { border-style: dashed; }
+    .step.on.demo { border-color: var(--slate); }
+    .step-n {
+      width: 1.45rem; height: 1.45rem; border-radius: 50%; background: var(--blue);
+      color: #fff; font-size: .7rem; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; margin-bottom: .4rem;
+    }
+    .step[data-s="2"] .step-n { background: var(--cyan); }
+    .step[data-s="3"] .step-n { background: var(--purple); }
+    .step[data-s="4"] .step-n { background: var(--green); }
+    .step[data-s="5"] .step-n { background: var(--amber); }
+    .step[data-s="6"] .step-n { background: var(--slate); }
+    .step h3 { font-size: .82rem; margin-bottom: .15rem; }
+    .step p { font-size: .68rem; color: var(--muted); line-height: 1.35; }
+    .step code { font-size: .6rem; color: var(--muted); display: block; margin-top: .35rem; }
+
+    .branch-tag {
+      display: inline-block; font-size: .58rem; padding: .1rem .35rem;
+      border-radius: 4px; margin-top: .3rem; font-weight: 600;
+    }
+    .branch-tag.struct { background: rgba(59,108,244,.15); color: var(--blue); }
+    .branch-tag.unstruct { background: rgba(217,119,6,.15); color: var(--amber); }
+    .branch-tag.demo { background: rgba(100,116,139,.15); color: var(--slate); }
+
+    /* ── Panel ── */
+    .panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 1.25rem; box-shadow: var(--shadow); min-height: 260px;
+    }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+    .blk h4 {
+      font-size: .72rem; text-transform: uppercase; letter-spacing: .08em;
+      color: var(--muted); margin-bottom: .55rem;
+    }
+
+    .flow { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+    .nd {
+      padding: .45rem .7rem; border-radius: 8px; font-size: .7rem;
+      font-weight: 600; color: #fff; white-space: nowrap;
+    }
+    .nd.u { background: linear-gradient(135deg,#d97706,#ea580c); }
+    .nd.a { background: linear-gradient(135deg,#3b6cf4,#6366f1); }
+    .nd.l { background: linear-gradient(135deg,#7c3aed,#a855f7); }
+    .nd.g { background: linear-gradient(135deg,#0d9f6e,#0891b2); }
+    .nd.t { background: linear-gradient(135deg,#0891b2,#0d9f6e); font-weight: 500; font-size: .65rem; }
+    .nd.x { background: var(--surface2); color: var(--text); border: 1px dashed var(--border); font-weight: 500; }
+    .arr { color: var(--muted); font-size: .85rem; }
+
+    .sub-agents {
+      display: flex; flex-direction: column; gap: .4rem; margin-top: .5rem;
+    }
+    .sub-row {
+      display: flex; align-items: center; gap: .5rem;
+      padding: .45rem .6rem; background: var(--surface2); border-radius: 8px; font-size: .72rem;
+    }
+    .sub-row span:first-child {
+      width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--purple);
+      color: #fff; font-size: .62rem; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .sub-row span:nth-child(2) { font-family: monospace; font-size: .68rem; }
+    .sub-row span:last-child { color: var(--muted); font-size: .64rem; margin-left: auto; }
+
+    .json {
+      background: #0d1117; color: #c9d1d9; border-radius: 10px;
+      padding: .85rem; font-family: ui-monospace, monospace;
+      font-size: .66rem; line-height: 1.5; overflow: auto; max-height: 280px;
+    }
+    .jk { color: #79c0ff; } .js { color: #a5d6ff; } .jc { color: #8b949e; }
+
+    /* ── Memory ── */
+    .mem { display: flex; flex-direction: column; gap: .45rem; }
+    .mem-r {
+      display: grid; grid-template-columns: 175px 72px 1fr;
+      gap: .5rem; padding: .55rem .65rem; background: var(--surface2);
+      border-radius: 8px; border-left: 3px solid var(--blue);
+      font-size: .72rem; opacity: .3; transition: .2s;
+    }
+    .mem-r.vis { opacity: 1; }
+    .mem-r .k { font-family: monospace; font-weight: 600; font-size: .68rem; }
+    .mem-r .ty { font-size: .62rem; color: var(--muted); background: var(--surface); padding: .1rem .35rem; border-radius: 4px; text-align: center; }
+    .mem-r .sh { font-family: monospace; font-size: .64rem; color: var(--muted); }
+
+    /* ── Full SVG ── */
+    .svg-wrap { overflow-x: auto; }
+    .svg-wrap svg { min-width: 1100px; width: 100%; }
+
+    .hidden { display: none; }
+
+    .legend { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .65rem; }
+    .leg { display: flex; align-items: center; gap: .3rem; font-size: .66rem; color: var(--muted); }
+    .dot { width: 10px; height: 10px; border-radius: 2px; }
+  </style>
+</head>
+<body data-theme="light">
+
+<header>
+  <h1>Agentic Graph<span>· 11 agents</span></h1>
+  <button class="theme-btn" id="themeToggle">🌙 Dark</button>
+</header>
+
+<main>
+
+  <!-- Roster -->
+  <section>
+    <div class="lbl">All agents in the project</div>
+    <div class="roster">
+      <div class="agent-chip"><strong>user_intent_agent_v1</strong><em>UserIntentAgent.py</em><small>Agent · single LLM</small></div>
+      <div class="agent-chip"><strong>file_suggestion_agent_v1</strong><em>FileSuggestionAgent.py</em><small>Agent · single LLM</small></div>
+      <div class="agent-chip purple"><strong>schema_refinement_loop</strong><em>SchemaAgentFeedbackLoop.py</em><small>LoopAgent · orchestrator</small></div>
+      <div class="agent-chip purple"><strong>schema_proposal_agent_v1</strong><em>SchemaProposalAgentStructured.py</em><small>LlmAgent · loop sub #1</small></div>
+      <div class="agent-chip purple"><strong>schema_critic_agent_v1</strong><em>SchemaProposalAgentStructured.py</em><small>LlmAgent · loop sub #2</small></div>
+      <div class="agent-chip purple"><strong>StopChecker</strong><em>SchemaAgentFeedbackLoop.py</em><small>BaseAgent · loop sub #3</small></div>
+      <div class="agent-chip green"><strong>ner_schema_agent_v1</strong><em>SchemaProposalAgentUnstructured.py</em><small>Agent · text / NER</small></div>
+      <div class="agent-chip green"><strong>fact_type_extraction_agent_v1</strong><em>SchemaProposalAgentUnstructured.py</em><small>Agent · fact triples</small></div>
+      <div class="agent-chip slate"><strong>friendly_agent_team_v1</strong><em>agentMain.py</em><small>Agent · demo coordinator</small></div>
+      <div class="agent-chip slate"><strong>greeting_subagent_v1</strong><em>agentMain.py</em><small>Agent · demo sub</small></div>
+      <div class="agent-chip slate"><strong>farewell_subagent_v1</strong><em>agentMain.py</em><small>Agent · demo sub</small></div>
+    </div>
+  </section>
+
+  <!-- Steps -->
+  <section>
+    <div class="lbl">Pipeline — click a step</div>
+    <div class="steps">
+      <div class="step on" data-s="1">
+        <div class="step-n">1</div>
+        <h3>Intent</h3>
+        <p>Clarify graph use case</p>
+        <code>user_intent_agent_v1</code>
+        <span class="branch-tag struct">structured path</span>
+      </div>
+      <div class="step" data-s="2">
+        <div class="step-n">2</div>
+        <h3>Files</h3>
+        <p>Pick CSV / JSON</p>
+        <code>file_suggestion_agent_v1</code>
+        <span class="branch-tag struct">structured path</span>
+      </div>
+      <div class="step" data-s="3">
+        <div class="step-n">3</div>
+        <h3>Schema Loop</h3>
+        <p>Propose → critic → stop</p>
+        <code>schema_refinement_loop</code>
+        <span class="branch-tag struct">structured path</span>
+      </div>
+      <div class="step" data-s="4">
+        <div class="step-n">4</div>
+        <h3>NER</h3>
+        <p>Entity types from .md</p>
+        <code>ner_schema_agent_v1</code>
+        <span class="branch-tag unstruct">unstructured path</span>
+      </div>
+      <div class="step" data-s="5">
+        <div class="step-n">5</div>
+        <h3>Facts</h3>
+        <p>Subject–predicate–object</p>
+        <code>fact_type_extraction_agent_v1</code>
+        <span class="branch-tag unstruct">unstructured path</span>
+      </div>
+      <div class="step demo" data-s="6">
+        <div class="step-n">★</div>
+        <h3>Demo Team</h3>
+        <p>ADK delegation pattern</p>
+        <code>friendly_agent_team_v1</code>
+        <span class="branch-tag demo">standalone demo</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Detail panels -->
+  <section>
+    <div class="lbl">Selected step</div>
+    <div class="panel">
+
+      <div id="p1">
+        <div class="grid2">
+          <div class="blk">
+            <h4>Flow</h4>
+            <div class="flow">
+              <span class="nd u">User</span><span class="arr">⇄</span>
+              <span class="nd a">user_intent_agent_v1</span>
+            </div>
+            <div class="flow" style="margin-top:.4rem">
+              <span class="nd t">set_perceived_user_goal</span><span class="arr">→</span>
+              <span class="nd t">approve_perceived_user_goal</span>
+            </div>
+          </div>
+          <div class="blk">
+            <h4>State written</h4>
+            <div class="json">{
+  <span class="jk">"perceived_user_goal"</span>: { <span class="jk">"kind_of_graph"</span>, <span class="jk">"grapgh description"</span> },
+  <span class="jk">"approved_user_goal"</span>: { … } <span class="jc">← after user OK</span>
+}</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="p2" class="hidden">
+        <div class="grid2">
+          <div class="blk">
+            <h4>Flow · needs approved_user_goal in state</h4>
+            <div class="flow" style="flex-direction:column;align-items:flex-start">
+              <div class="flow"><span class="nd t">get_approved_user_goal</span><span class="arr">→</span><span class="nd t">list_available_files</span></div>
+              <div class="flow"><span class="nd t">sample_file</span><span class="arr">→</span><span class="nd t">set_suggested_files</span></div>
+              <div class="flow"><span class="nd u">User</span><span class="arr">→</span><span class="nd t">approve_suggested_files</span></div>
+            </div>
+          </div>
+          <div class="blk">
+            <h4>State written</h4>
+            <div class="json">{
+  <span class="jk">"all_available_files"</span>: [<span class="js">"products.csv"</span>, …],
+  <span class="jk">"suggested_files"</span>: [<span class="js">"parts.csv"</span>, …],
+  <span class="jk">"approved_files"</span>: [<span class="js">"assemblies.csv"</span>, …]
+}</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="p3" class="hidden">
+        <div class="grid2">
+          <div class="blk">
+            <h4>LoopAgent · fixed order, max 2 iterations</h4>
+            <div class="sub-agents">
+              <div class="sub-row"><span>①</span><span>schema_proposal_agent_v1</span><span>builds plan</span></div>
+              <div class="sub-row"><span>②</span><span>schema_critic_agent_v1</span><span>→ feedback key</span></div>
+              <div class="sub-row"><span>③</span><span>StopChecker</span><span>valid? escalate</span></div>
+            </div>
+            <div class="legend">
+              <div class="leg"><div class="dot" style="background:var(--rose)"></div> retry loops back to ①</div>
+              <div class="leg"><div class="dot" style="background:var(--green)"></div> "valid" stops loop</div>
+            </div>
+          </div>
+          <div class="blk">
+            <h4>State written</h4>
+            <div class="json">{
+  <span class="jk">"proposed_construction_plan"</span>: {
+    <span class="jk">"Product"</span>: { <span class="jk">"construction_type"</span>: <span class="js">"node"</span>, … },
+    <span class="jk">"SUPPLIES"</span>: { <span class="jk">"construction_type"</span>: <span class="js">"relationship"</span>, … }
+  },
+  <span class="jk">"feedback"</span>: <span class="js">"valid"</span> | <span class="js">"retry …"</span>,
+  <span class="jk">"approved_construction_plan"</span>: { … }
+}</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="p4" class="hidden">
+        <div class="grid2">
+          <div class="blk">
+            <h4>Flow · needs approved_construction_plan + .md files</h4>
+            <div class="flow" style="flex-direction:column;align-items:flex-start">
+              <div class="flow"><span class="nd t">get_well_known_types</span><span class="arr">→</span><span class="nd t">sample_file</span></div>
+              <div class="flow"><span class="nd t">set_proposed_etities</span><span class="arr">→</span><span class="nd t">approve_proposed_entities</span></div>
+            </div>
+            <p style="font-size:.68rem;color:var(--muted);margin-top:.5rem">Reads node labels from existing schema · analyzes product_reviews/*.md</p>
+          </div>
+          <div class="blk">
+            <h4>State written</h4>
+            <div class="json">{
+  <span class="jk">"proposed_entities"</span>: [<span class="js">"Product"</span>, <span class="js">"Issue"</span>, …],
+  <span class="jk">"approved_entities"</span>: [<span class="js">"Product"</span>, …]
+}</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="p5" class="hidden">
+        <div class="grid2">
+          <div class="blk">
+            <h4>Flow · state passed from NER agent session</h4>
+            <div class="flow" style="flex-direction:column;align-items:flex-start">
+              <div class="flow"><span class="nd t">get_approved_entities</span><span class="arr">→</span><span class="nd t">sample_file</span></div>
+              <div class="flow"><span class="nd t">add_proposed_fact</span><span class="arr">→</span><span class="nd t">get_proposed_facts</span></div>
+            </div>
+            <p style="font-size:.68rem;color:var(--muted);margin-top:.5rem">Facts = (subject, predicate, object) triples using approved entity labels</p>
+          </div>
+          <div class="blk">
+            <h4>State written</h4>
+            <div class="json">{
+  <span class="jk">"proposed_fact_types"</span>: {
+    <span class="jk">"HAS_ISSUE"</span>: {
+      <span class="jk">"subject_label"</span>: <span class="js">"Product"</span>,
+      <span class="jk">"predicate_label"</span>: <span class="js">"HAS_ISSUE"</span>,
+      <span class="jk">"object_label"</span>: <span class="js">"Issue"</span>
+    }
+  },
+  <span class="jk">"approved_fact_types"</span>: { … }
+}</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="p6" class="hidden">
+        <div class="grid2">
+          <div class="blk">
+            <h4>Demo · LLM picks sub-agent (not list order)</h4>
+            <div class="flow">
+              <span class="nd u">User</span><span class="arr">→</span>
+              <span class="nd a">friendly_agent_team_v1</span>
+            </div>
+            <div class="flow" style="margin-top:.5rem">
+              <span class="arr">↙ transfer</span>
+              <span class="nd x">greeting_subagent_v1</span>
+              <span class="arr">↘ transfer</span>
+              <span class="nd x">farewell_subagent_v1</span>
+            </div>
+            <p style="font-size:.68rem;color:var(--muted);margin-top:.5rem">Separate from KG pipeline · teaches ADK delegation via transfer_to_agent</p>
+          </div>
+          <div class="blk">
+            <h4>State written</h4>
+            <div class="json">{
+  <span class="jk">"person_name"</span>: <span class="js">"Alice"</span> <span class="jc">← via say_hello tool</span>
+}</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Memory -->
+  <section>
+    <div class="lbl">tool_context.state — cumulative memory</div>
+    <div class="mem" id="memTrack">
+      <div class="mem-r vis" data-p="1,2,3,4,5"><span class="k">approved_user_goal</span><span class="ty">object</span><span class="sh">{ kind_of_graph, description }</span></div>
+      <div class="mem-r" data-p="2,3,4,5"><span class="k">all_available_files</span><span class="ty">list</span><span class="sh">all files in Neo4j import dir</span></div>
+      <div class="mem-r" data-p="2,3,4,5"><span class="k">suggested_files</span><span class="ty">list</span><span class="sh">agent's file picks</span></div>
+      <div class="mem-r" data-p="2,3,4,5"><span class="k">approved_files</span><span class="ty">list</span><span class="sh">CSV/JSON for structured schema</span></div>
+      <div class="mem-r" data-p="3,4,5"><span class="k">proposed_construction_plan</span><span class="ty">dict</span><span class="sh">node + relationship rules</span></div>
+      <div class="mem-r" data-p="3"><span class="k">feedback</span><span class="ty">string</span><span class="sh">"valid" or "retry" + bullets</span></div>
+      <div class="mem-r" data-p="3,4,5"><span class="k">approved_construction_plan</span><span class="ty">dict</span><span class="sh">final structured schema</span></div>
+      <div class="mem-r" data-p="4,5"><span class="k">proposed_entities</span><span class="ty">list</span><span class="sh">entity type names from text</span></div>
+      <div class="mem-r" data-p="4,5"><span class="k">approved_entities</span><span class="ty">list</span><span class="sh">confirmed entity types</span></div>
+      <div class="mem-r" data-p="5"><span class="k">proposed_fact_types</span><span class="ty">dict</span><span class="sh">predicate → {subject, predicate, object}</span></div>
+      <div class="mem-r" data-p="5"><span class="k">approved_fact_types</span><span class="ty">dict</span><span class="sh">confirmed fact triples</span></div>
+      <div class="mem-r" data-p="6"><span class="k">person_name</span><span class="ty">string</span><span class="sh">demo only · agentMain.py</span></div>
+    </div>
+  </section>
+
+  <!-- Full diagram -->
+  <section>
+    <div class="lbl">Full system — both paths</div>
+    <div class="panel svg-wrap">
+      <svg viewBox="0 0 1140 340" width="100%">
+        <defs>
+          <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3b6cf4"/><stop offset="100%" stop-color="#6366f1"/></linearGradient>
+          <linearGradient id="p" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7c3aed"/><stop offset="100%" stop-color="#a855f7"/></linearGradient>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0d9f6e"/><stop offset="100%" stop-color="#0891b2"/></linearGradient>
+          <linearGradient id="o" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#d97706"/><stop offset="100%" stop-color="#ea580c"/></linearGradient>
+          <marker id="ar" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#8b95a8"/></marker>
+        </defs>
+
+        <!-- Structured path label -->
+        <text x="420" y="22" text-anchor="middle" fill="#3b6cf4" font-size="10" font-weight="700">STRUCTURED PATH · CSV / JSON</text>
+        <line x1="60" y1="28" x2="780" y2="28" stroke="#3b6cf4" stroke-width="1" opacity=".3"/>
+
+        <!-- User -->
+        <rect x="15" y="50" width="58" height="36" rx="8" fill="#ea580c"/>
+        <text x="44" y="72" text-anchor="middle" fill="#fff" font-size="9" font-weight="600">User</text>
+
+        <!-- Step 1-3 structured -->
+        <line x1="73" y1="68" x2="88" y2="68" stroke="#8b95a8" stroke-width="1.5" marker-end="url(#ar)"/>
+        <rect x="90" y="44" width="108" height="48" rx="9" fill="url(#b)"/>
+        <text x="144" y="64" text-anchor="middle" fill="#fff" font-size="8" font-weight="700">user_intent_agent</text>
+        <text x="144" y="78" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="7">approved_user_goal</text>
+
+        <line x1="198" y1="68" x2="213" y2="68" stroke="#8b95a8" stroke-width="1.5" marker-end="url(#ar)"/>
+        <rect x="215" y="44" width="118" height="48" rx="9" fill="url(#b)"/>
+        <text x="274" y="64" text-anchor="middle" fill="#fff" font-size="8" font-weight="700">file_suggestion_agent</text>
+        <text x="274" y="78" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="7">approved_files</text>
+
+        <line x1="333" y1="68" x2="348" y2="68" stroke="#8b95a8" stroke-width="1.5" marker-end="url(#ar)"/>
+
+        <!-- Loop box -->
+        <rect x="350" y="32" width="310" height="72" rx="12" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <text x="505" y="48" text-anchor="middle" fill="#7c3aed" font-size="8" font-weight="700">schema_refinement_loop</text>
+        <rect x="362" y="54" width="88" height="38" rx="7" fill="url(#b)"/>
+        <text x="406" y="72" text-anchor="middle" fill="#fff" font-size="7" font-weight="600">proposal</text>
+        <text x="406" y="84" text-anchor="middle" fill="rgba(255,255,255,.65)" font-size="6">agent #1</text>
+        <rect x="458" y="54" width="88" height="38" rx="7" fill="url(#p)"/>
+        <text x="502" y="72" text-anchor="middle" fill="#fff" font-size="7" font-weight="600">critic</text>
+        <text x="502" y="84" text-anchor="middle" fill="rgba(255,255,255,.65)" font-size="6">agent #2</text>
+        <rect x="554" y="54" width="88" height="38" rx="7" fill="url(#g)"/>
+        <text x="598" y="72" text-anchor="middle" fill="#fff" font-size="7" font-weight="600">StopChecker</text>
+        <text x="598" y="84" text-anchor="middle" fill="rgba(255,255,255,.65)" font-size="6">agent #3</text>
+        <path d="M 450 73 L 458 73" stroke="#8b95a8" stroke-width="1" marker-end="url(#ar)"/>
+        <path d="M 546 73 L 554 73" stroke="#8b95a8" stroke-width="1" marker-end="url(#ar)"/>
+        <path d="M 598 92 Q 505 115 406 92" fill="none" stroke="#e11d48" stroke-width="1" stroke-dasharray="3 2" marker-end="url(#ar)"/>
+
+        <!-- approved_construction_plan output -->
+        <line x1="660" y1="68" x2="678" y2="68" stroke="#8b95a8" stroke-width="1.5" marker-end="url(#ar)"/>
+        <rect x="680" y="50" width="100" height="36" rx="8" fill="#1e293b"/>
+        <text x="730" y="66" text-anchor="middle" fill="#a5d6ff" font-size="8" font-weight="600">approved</text>
+        <text x="730" y="78" text-anchor="middle" fill="#8b949e" font-size="7">construction_plan</text>
+
+        <!-- Fork down to unstructured -->
+        <path d="M 730 86 L 730 130" fill="none" stroke="#d97706" stroke-width="1.5" marker-end="url(#ar)"/>
+        <text x="750" y="115" fill="#d97706" font-size="8">fork</text>
+
+        <!-- Unstructured path label -->
+        <text x="420" y="148" text-anchor="middle" fill="#d97706" font-size="10" font-weight="700">UNSTRUCTURED PATH · .md text files</text>
+        <line x1="200" y1="154" x2="780" y2="154" stroke="#d97706" stroke-width="1" opacity=".3"/>
+
+        <!-- Step 4 NER -->
+        <rect x="280" y="168" width="130" height="48" rx="9" fill="url(#g)"/>
+        <text x="345" y="188" text-anchor="middle" fill="#fff" font-size="8" font-weight="700">ner_schema_agent</text>
+        <text x="345" y="202" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="7">approved_entities</text>
+
+        <line x1="410" y1="192" x2="428" y2="192" stroke="#8b95a8" stroke-width="1.5" marker-end="url(#ar)"/>
+
+        <!-- Step 5 Facts -->
+        <rect x="430" y="168" width="150" height="48" rx="9" fill="url(#o)"/>
+        <text x="505" y="188" text-anchor="middle" fill="#fff" font-size="8" font-weight="700">fact_type_extraction_agent</text>
+        <text x="505" y="202" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="7">proposed_fact_types</text>
+
+        <line x1="580" y1="192" x2="598" y2="192" stroke="#8b95a8" stroke-width="1.5" marker-end="url(#ar)"/>
+        <rect x="600" y="178" width="90" height="36" rx="8" fill="#1e293b"/>
+        <text x="645" y="194" text-anchor="middle" fill="#ffa657" font-size="8" font-weight="600">KG schema</text>
+        <text x="645" y="206" text-anchor="middle" fill="#8b949e" font-size="7">+ text layer</text>
+
+        <!-- Data sources -->
+        <rect x="215" y="115" width="118" height="24" rx="6" fill="none" stroke="#0891b2" stroke-width="1"/>
+        <text x="274" y="131" text-anchor="middle" fill="#0891b2" font-size="7">data/*.csv</text>
+        <line x1="274" y1="92" x2="274" y2="115" stroke="#0891b2" stroke-width="1" stroke-dasharray="2 2"/>
+
+        <rect x="280" y="230" width="130" height="24" rx="6" fill="none" stroke="#0891b2" stroke-width="1"/>
+        <text x="345" y="246" text-anchor="middle" fill="#0891b2" font-size="7">data/product_reviews/*.md</text>
+        <line x1="345" y1="216" x2="345" y2="230" stroke="#0891b2" stroke-width="1" stroke-dasharray="2 2"/>
+
+        <!-- Demo box (separate) -->
+        <rect x="820" y="44" width="300" height="100" rx="12" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 4"/>
+        <text x="970" y="62" text-anchor="middle" fill="#64748b" font-size="9" font-weight="700">DEMO · agentMain.py (standalone)</text>
+        <rect x="835" y="72" width="120" height="38" rx="7" fill="#64748b"/>
+        <text x="895" y="90" text-anchor="middle" fill="#fff" font-size="8" font-weight="600">friendly_agent_team</text>
+        <text x="895" y="102" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="6">LLM delegates</text>
+        <rect x="970" y="78" width="68" height="26" rx="6" fill="#94a3b8"/>
+        <text x="1004" y="94" text-anchor="middle" fill="#fff" font-size="6">greeting</text>
+        <rect x="1048" y="78" width="62" height="26" rx="6" fill="#94a3b8"/>
+        <text x="1079" y="94" text-anchor="middle" fill="#fff" font-size="6">farewell</text>
+        <path d="M 955 91 L 970 91" stroke="#8b95a8" stroke-width="1" marker-end="url(#ar)"/>
+        <path d="M 955 91 L 970 91" stroke="#8b95a8" stroke-width="1"/>
+        <path d="M 895 110 Q 920 125 1004 104" fill="none" stroke="#8b95a8" stroke-width="1" marker-end="url(#ar)"/>
+        <path d="M 895 110 Q 920 125 1079 104" fill="none" stroke="#8b95a8" stroke-width="1" marker-end="url(#ar)"/>
+
+        <!-- Session note -->
+        <rect x="15" y="280" width="1110" height="48" rx="10" fill="var(--surface2)" stroke="var(--border)" stroke-width="1"/>
+        <text x="570" y="300" text-anchor="middle" fill="var(--muted)" font-size="9">Each agent run gets its own session via make_agent_caller · state is passed manually between agents (e.g. NER → Fact)</text>
+        <text x="570" y="316" text-anchor="middle" fill="var(--muted)" font-size="8">LoopAgent sub-agents share one session · order is always list index 0 → 1 → 2</text>
+      </svg>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  const themeBtn = document.getElementById('themeToggle');
+  const steps = document.querySelectorAll('.step');
+  const panels = {1:'p1',2:'p2',3:'p3',4:'p4',5:'p5',6:'p6'};
+  const memRows = document.querySelectorAll('.mem-r');
+
+  themeBtn.onclick = () => {
+    const d = document.body.dataset.theme === 'light';
+    document.body.dataset.theme = d ? 'dark' : 'light';
+    themeBtn.textContent = d ? '☀️ Light' : '🌙 Dark';
+  };
+
+  function pick(n) {
+    steps.forEach(s => s.classList.toggle('on', +s.dataset.s === n));
+    Object.entries(panels).forEach(([k,id]) =>
+      document.getElementById(id).classList.toggle('hidden', +k !== n));
+    memRows.forEach(r => {
+      const ps = r.dataset.p.split(',');
+      r.classList.toggle('vis', ps.includes(String(n)));
+    });
+  }
+
+  steps.forEach(s => s.onclick = () => pick(+s.dataset.s));
+  pick(1);
+</script>
+</body>
+</html>

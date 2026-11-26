@@ -1,0 +1,19 @@
+# installs the local neo4j_for_adk package (see pyproject.toml)
+-e .
+
+# Neo4j + settings
+neo4j==6.4.1
+python-dotenv==1.2.1
+certifi==2026.02.25   # up-to-date trusted certificates (needed for Neo4j Aura on some Windows PCs)
+
+# Agents (Google ADK + LiteLLM for DeepSeek)
+google-adk==1.26.0
+litellm==1.82.0
+
+# Review extraction (kg_builder.py) and entity resolution
+neo4j-graphrag[openai]==1.22.0
+openai==2.24.0
+rapidfuzz==3.14.6
+
+# Web front end
+streamlit==1.67.0

@@ -1,0 +1,17 @@
+[project]
+name = "agentic-graph"
+version = "0.1.0"
+description = "Agentic graph construction and schema agents"
+requires-python = ">=3.10"
+dependencies = [
+    "neo4j",
+    "python-dotenv",
+]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["neo4j_for_adk*"]

@@ -2,7 +2,7 @@ from google.adk.agents.invocation_context import InvocationContext
 from google.adk.agents.base_agent import BaseAgent
 from google.adk.agents import LoopAgent
 from google.adk.events import Event, EventActions
-from SchemaProposalAgent import schema_proposal_agent, schema_critic_agent, log_agent
+from SchemaProposalAgentStructured import schema_proposal_agent, schema_critic_agent, log_agent
 from AgentCaller import make_agent_caller
 from typing import AsyncGenerator
 import asyncio
